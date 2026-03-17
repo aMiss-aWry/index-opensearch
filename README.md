@@ -27,3 +27,48 @@ documentation.
 
 This libModule runs tests like a Gerrit in-tree plugin, using Bazelisk. See the
 [test instructions](src/main/resources/Documentation/build.md#Integration-test) for more details.
+
+-----
+
+# Temporary notes in README (before adding to gerrit-review):
+
+## Why a separate module?
+
+Although OpenSearch originated as a fork of Elasticsearch 7.10.2 and
+maintains API compatibility at the REST level, the two projects have
+diverged in ways that make a single shared module impractical. For
+example, client library incompatibility.
+
+## Implementation notes
+
+The module follows the same structure as index-elasticsearch:
+
+- AbstractOpenIndex provides the core index operations over the
+  OpenSearch REST client
+- Per-type index implementations (OpenAccountIndex, OpenChangeIndex,
+  OpenGroupIndex, OpenProjectIndex) extend AbstractOpenIndex
+- OpenIndexModule wires everything together via Guice, following the
+  AbstractIndexModule pattern
+- OpenConfiguration reads from the [opensearch] gerrit.config section
+- Integration tests use Testcontainers with the official
+  opensearchproject/opensearch Docker image
+
+## Key divergences from index-elasticsearch:
+
+- Mapping types (_type) removed from bulk request metadata, as
+  OpenSearch does not support document type routing
+- ChangeMapping simplified to a single index (open/closed change
+  separation is handled at the query layer, not storage layer)
+- OpenVersion enum covers OpenSearch major versions (V3+) rather
+  than Elasticsearch versions
+- Default admin username is 'admin' rather than 'elastic'
+- regexp query builder uses flags: "ALL" rather than flags_value: 65535
+
+## To be completed:
+
+- SSL context wiring for production deployments with TLS enabled is
+  not yet fully implemented. The configureHttpClientBuilder hook in
+  OpenRestClientProvider is in place but currently a no-op.
+- The OpenQueryAdapter abstraction is retained from the original but
+  currently has only one implementation. It is a candidate for
+  simplification in a follow-up change.
